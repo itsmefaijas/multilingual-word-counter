@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multilingual Word Counter — English, Arabic, Malayalam and Hindi</title>
+<meta name="description" content="Count words, characters, sentences and reading time for English, Arabic, Malayalam, Hindi and mixed text. Also shows SMS parts, keyword density and social media limits. Nothing leaves your browser.">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<header class="top"><h1>Multilingual Word Counter</h1><p>English · العربية · മലയാളം · हिन्दी</p></header>
+<main>
+<section class="card">
+  <label class="field">Paste or type your text<textarea id="text" dir="auto" placeholder="Start typing…"></textarea></label>
+  <div class="row"><button id="clear" type="button">Clear</button><button id="copy" type="button">Copy summary</button><span class="note">Saved in this browser as you type.</span></div>
+</section>
+<section class="card"><div class="stats" id="stats"></div></section>
+<section class="card"><h2>Limits</h2><div id="limits" class="limit"></div></section>
+<section class="card"><h2>By script</h2><table><thead><tr><th>Script</th><th>Words</th><th>Reading speed used</th></tr></thead><tbody id="scripts"></tbody></table></section>
+<section class="card"><h2>Top keywords</h2><label class="field"><span><input id="stop" type="checkbox"> Include common English words</span></label><table><thead><tr><th>Word</th><th>Count</th><th>Density</th></tr></thead><tbody id="kw"></tbody></table></section>
+</main>
+<footer class="note">Built by Faijas Thacharakkal · <a href="https://github.com/itsmefaijas/multilingual-word-counter">Source on GitHub</a> · MIT</footer>
+<script src="count.js"></script><script src="app.js"></script>
+</body></html>

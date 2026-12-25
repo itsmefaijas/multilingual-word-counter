@@ -1,0 +1,1 @@
+{ "name": "multilingual-word-counter", "version": "1.0.0", "private": true, "description": "Word, character, reading time and SMS counter for EN/AR/ML/HI text", "scripts": { "test": "node --test" }, "author": "Faijas Thacharakkal", "license": "MIT" }
