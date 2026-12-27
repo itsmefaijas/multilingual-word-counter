@@ -47,5 +47,76 @@
     return Object.keys(f).map(function (k) { return { word: k, count: f[k], pct: Math.round(f[k] / total * 1000) / 10 }; }).sort(function (a, b) { return b.count - a.count || (a.word < b.word ? -1 : 1); }).slice(0, n || 10);
   }
   function duration(sec) { if (sec < 60) return sec + ' sec'; var m = Math.floor(sec / 60), s = sec % 60; return m + ' min' + (s ? ' ' + s + ' sec' : ''); }
-  return { READ: READ, SPEAK: SPEAK, words: words, graphemes: graphemes, sentences: sentences, script: script, sms: sms, utf8: utf8, stats: stats, keywords: keywords, duration: duration };
+  /** rough English syllable count used for readability */
+  function syllables(word) {
+    var w = String(word).toLowerCase().replace(/[^a-z]/g, ''); if (!w) return 0; if (w.length <= 3) return 1;
+    w = w.replace(/(?:[^laeiouy]es|[^laeiouy]ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+    var m = w.match(/[aeiouy]{1,2}/g); return Math.max(1, m ? m.length : 1);
+  }
+  /** Flesch reading ease and grade for the Latin-script part of the text */
+  function readability(text) {
+    var s = String(text || ''), w = words(s).filter(function (x) { return script(x) === 'Latin'; }), sents = sentences(s).filter(function (x) { return /\p{Script=Latin}/u.test(x); }).length || (w.length ? 1 : 0);
+    if (w.length < 1) return null;
+    var syl = w.reduce(function (a, x) { return a + syllables(x); }, 0), wps = w.length / sents, spw = syl / w.length;
+    var ease = Math.round((206.835 - 1.015 * wps - 84.6 * spw) * 10) / 10, grade = Math.round((0.39 * wps + 11.8 * spw - 15.59) * 10) / 10;
+    var label = ease >= 90 ? 'Very easy' : ease >= 70 ? 'Easy' : ease >= 60 ? 'Plain English' : ease >= 50 ? 'Fairly hard' : ease >= 30 ? 'Hard' : 'Very hard';
+    return { ease: ease, grade: Math.max(0, grade), label: label, wordsPerSentence: Math.round(wps * 10) / 10, syllablesPerWord: Math.round(spw * 100) / 100 };
+  }
+  /** sentences longer than max words */
+  function longSentences(text, max) {
+    max = max || 25; return sentences(String(text || '')).map(function (x) { return { text: x.trim(), words: words(x).length }; }).filter(function (x) { return x.words > max; }).sort(function (a, b) { return b.words - a.words; });
+  }
+  /** repeated phrases of n words, at least twice */
+  function phrases(text, n, k) {
+    var w = words(String(text || '')).map(function (x) { return x.toLowerCase(); }), f = {};
+    for (var i = 0; i + n <= w.length; i++) { var p = w.slice(i, i + n); if (p.every(function (x) { return STOP.indexOf(x) >= 0; })) continue; var key = p.join(' '); f[key] = (f[key] || 0) + 1; }
+    return Object.keys(f).filter(function (x) { return f[x] > 1; }).map(function (x) { return { phrase: x, count: f[x] }; }).sort(function (a, b) { return b.count - a.count || (a.phrase < b.phrase ? -1 : 1); }).slice(0, k || 10);
+  }
+  /** the same word twice in a row: "the the" */
+  function doubles(text) {
+    var out = [], re = /(^|[^\p{L}\p{M}])([\p{L}\p{M}]+)\s+\2(?![\p{L}\p{M}])/giu, m;
+    while ((m = re.exec(String(text || '')))) { out.push(m[2]); re.lastIndex = m.index + m[0].length - m[2].length; }
+    return out;
+  }
+  /** hashtags, mentions, links, emails, emoji and numbers in the text */
+  function extras(text) {
+    var s = String(text || '');
+    var emoji = graphemes(s).filter(function (g) { return /\p{Extended_Pictographic}/u.test(g); }).length;
+    return {
+      hashtags: s.match(/(^|\s)#[\p{L}\p{M}\p{N}_]+/gu) ? s.match(/(^|\s)#[\p{L}\p{M}\p{N}_]+/gu).length : 0,
+      mentions: (s.match(/(^|\s)@[\w.]+/g) || []).length,
+      links: (s.match(/https?:\/\/\S+|www\.\S+/gi) || []).length,
+      emails: (s.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).length,
+      emoji: emoji, numbers: (s.match(/\p{N}+(?:[.,]\p{N}+)?/gu) || []).length
+    };
+  }
+  /** characters that push an SMS to Unicode, and a version with look-alike swaps */
+  var GSM_SWAP = { '‘': "'", '’': "'", '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', ' ': ' ', '•': '-', '´': "'" };
+  function nonGsm(s) { var seen = {}; Array.from(String(s || '')).forEach(function (c) { if (GSM.indexOf(c) < 0 && GSM_EXT.indexOf(c) < 0) seen[c] = (seen[c] || 0) + 1; }); return Object.keys(seen).map(function (c) { return { ch: c, count: seen[c], fix: GSM_SWAP[c] || null }; }); }
+  function gsmFix(s) { return String(s || '').replace(/[‘’“”–—… •´]/g, function (c) { return GSM_SWAP[c]; }); }
+  /** tidy text: opts.spaces, opts.emptyLines, opts.trim */
+  function clean(s, o) {
+    s = String(s || ''); o = o || { spaces: true, emptyLines: true, trim: true };
+    if (o.spaces) s = s.replace(/[ \t\u00A0]{2,}/g, ' ').replace(/ +([,.!?;:،؛؟])/g, '$1');
+    if (o.trim) s = s.split('\n').map(function (l) { return l.trim(); }).join('\n').trim();
+    if (o.emptyLines) s = s.replace(/\n{3,}/g, '\n\n');
+    return s;
+  }
+  function changeCase(s, mode) {
+    s = String(s || '');
+    if (mode === 'upper') return s.toUpperCase(); if (mode === 'lower') return s.toLowerCase();
+    if (mode === 'title') return s.toLowerCase().replace(/(^|[\s\-("'])(\p{Ll})/gu, function (m, a, b) { return a + b.toUpperCase(); });
+    if (mode === 'sentence') return s.toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)(\p{Ll})/gu, function (m, a, b) { return a + b.toUpperCase(); });
+    return s;
+  }
+  /** writing goal progress */
+  function goal(n, target) { target = +target || 0; if (!target) return null; var pct = Math.min(100, Math.round(n / target * 100)); return { pct: pct, left: Math.max(0, target - n), over: Math.max(0, n - target), done: n >= target }; }
+  function report(text) {
+    var s = stats(text), r = readability(text), e = extras(text);
+    return ['Words: ' + s.words, 'Characters: ' + s.chars, 'Without spaces: ' + s.charsNoSpaces, 'Sentences: ' + s.sentences, 'Paragraphs: ' + s.paragraphs, 'Reading time: ' + duration(s.readSec), 'Speaking time: ' + duration(s.speakSec), 'SMS: ' + s.sms.parts + ' parts (' + s.sms.encoding + ')']
+      .concat(r ? ['Reading ease (English): ' + r.ease + ' ' + r.label + ', grade ' + r.grade] : [])
+      .concat(Object.keys(s.scripts).map(function (k) { return k + ' words: ' + s.scripts[k]; }))
+      .concat(['Hashtags: ' + e.hashtags, 'Emoji: ' + e.emoji, 'Links: ' + e.links]).join('\n');
+  }
+  return { syllables: syllables, readability: readability, longSentences: longSentences, phrases: phrases, doubles: doubles, extras: extras, nonGsm: nonGsm, gsmFix: gsmFix, clean: clean, changeCase: changeCase, goal: goal, report: report, READ: READ, SPEAK: SPEAK, words: words, graphemes: graphemes, sentences: sentences, script: script, sms: sms, utf8: utf8, stats: stats, keywords: keywords, duration: duration };
 });

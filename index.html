@@ -17,10 +17,18 @@
 <main>
 <section class="card">
   <label class="field">Paste or type your text<textarea id="text" dir="auto" placeholder="Start typing…"></textarea></label>
-  <div class="row"><button id="clear" type="button">Clear</button><button id="copy" type="button">Copy summary</button><span class="note">Saved in this browser as you type.</span></div>
+  <div class="row"><button id="clear" type="button">Clear</button><button id="copy" type="button">Copy summary</button><button id="dl" type="button">Download report</button><label class="filebtn">Open .txt<input id="open" type="file" accept=".txt,.md,.csv,text/plain" hidden></label><span class="note">Saved in this browser as you type.</span></div>
+  <p class="note" id="sel" aria-live="polite"></p>
+  <div class="row tools"><span class="note">Change text:</span><button data-case="upper" type="button">UPPER</button><button data-case="lower" type="button">lower</button><button data-case="title" type="button">Title Case</button><button data-case="sentence" type="button">Sentence case</button><button id="tidy" type="button">Tidy spaces</button><button id="undo" type="button" disabled>Undo</button></div>
+  <div class="row"><label class="field">Word goal<input id="goal" type="number" min="0" step="50" placeholder="e.g. 500"></label><div class="goalbar" id="goalbar" hidden><div id="goalfill"></div><span id="goaltext"></span></div></div>
+  <div class="row"><label class="field">Draft<select id="drafts"></select></label><button id="newDraft" type="button">New draft</button><button id="delDraft" type="button">Delete draft</button></div>
 </section>
 <section class="card"><div class="stats" id="stats"></div></section>
-<section class="card"><h2>Limits</h2><div id="limits" class="limit"></div></section>
+<section class="card"><h2>Limits</h2><div id="limits" class="limit"></div>
+  <div class="row"><label class="field">Your own limit<input id="myName" placeholder="e.g. Google Ads headline"></label><label class="field">Characters<input id="myMax" type="number" min="1" placeholder="30"></label><button id="addLimit" type="button">Add</button></div>
+  <div id="gsm" class="gsm"></div></section>
+<section class="card"><h2>Readability</h2><div id="read"></div><h3>Long sentences</h3><label class="field">Longer than<select id="maxLen"><option>20</option><option selected>25</option><option>30</option><option>40</option></select></label><ol id="longs" class="longs"></ol></section>
+<section class="card"><h2>Repeats</h2><p class="note" id="doubles"></p><table><thead><tr><th>Phrase</th><th>Times</th></tr></thead><tbody id="phr"></tbody></table></section>
 <section class="card"><h2>By script</h2><table><thead><tr><th>Script</th><th>Words</th><th>Reading speed used</th></tr></thead><tbody id="scripts"></tbody></table></section>
 <section class="card"><h2>Top keywords</h2><label class="field"><span><input id="stop" type="checkbox"> Include common English words</span></label><table><thead><tr><th>Word</th><th>Count</th><th>Density</th></tr></thead><tbody id="kw"></tbody></table></section>
 </main>
